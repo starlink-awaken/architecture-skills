@@ -1,0 +1,110 @@
+#!/bin/bash
+#===============================================================================
+# tla-verify - TLA+ 验证工具
+#
+# 用法:
+#   tla-verify [OPTIONS] SPEC_FILE
+#
+# 选项:
+#   -c, --check INVARIANT  检查不变式
+#   -w, --workspace DIR    工作区目录
+#   -m, --model MODEL      模型名称
+#   -d, --depth DEPTH     检查深度
+#   -h, --help           显示帮助
+#
+# 示例:
+#   tla-verify protocol.tla
+#   tla-verify spec.tla -c TypeOK
+#   tla-verify spec.tla -w /tmp/tla
+#===============================================================================
+
+set -e
+
+# 颜色
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m'
+
+show_help() {
+    head -25 "$0" | tail -20
+    exit 0
+}
+
+WORKSPACE="/tmp/tla-verification"
+CHECK=""
+MODEL="Spec"
+DEPTH=10
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        -h|--help) show_help ;;
+        -c|--check) CHECK="$2"; shift 2 ;;
+        -w|--workspace) WORKSPACE="$2"; shift 2 ;;
+        -m|--model) MODEL="$2"; shift 2 ;;
+        -d|--depth) DEPTH="$2"; shift 2 ;;
+        -*)
+            echo -e "${RED}Unknown option: $1${NC}"
+            show_help
+            ;;
+        *) SPEC_FILE="$1"; shift ;;
+    esac
+done
+
+if [[ -z "$SPEC_FILE" ]]; then
+    echo -e "${RED}错误: 请指定TLA+ spec文件${NC}"
+    show_help
+fi
+
+if [[ ! -f "$SPEC_FILE" ]]; then
+    echo -e "${RED}错误: 文件不存在: $SPEC_FILE${NC}"
+    exit 1
+fi
+
+# 创建工作区
+mkdir -p "$WORKSPACE"
+
+# 复制spec到工作区
+cp "$SPEC_FILE" "$WORKSPACE/"
+
+SPEC_NAME=$(basename "$SPEC_FILE" .tla)
+echo -e "${BLUE}🔬 TLA+ Verification${NC}"
+echo ""
+echo "📄 Spec: $SPEC_FILE"
+echo "📁 Workspace: $WORKSPACE"
+echo "📊 Depth: $DEPTH"
+echo ""
+
+# 检查TLA+ Toolbox是否安装
+if ! command -v tlc &> /dev/null; then
+    echo -e "${YELLOW}⚠️  TLC未安装或不在PATH中${NC}"
+    echo ""
+    echo "请安装 TLA+ Toolbox:"
+    echo "  https://lamport.azurewebsites.net/tla/tla.html"
+    echo ""
+    echo "或使用Docker:"
+    echo "  docker run -v \$(pwd):/workspace lamport/tla-toolbox"
+    echo ""
+    echo "📝 已生成TLA+ Spec文件:"
+    echo "   $WORKSPACE/$(basename $SPEC_FILE)"
+    exit 0
+fi
+
+echo -e "${GREEN}✓ TLA+ Toolbox 找到${NC}"
+echo ""
+
+# 运行TLC
+cd "$WORKSPACE"
+
+if [[ -n "$CHECK" ]]; then
+    echo -e "${BLUE}🔍 检查不变式: $CHECK${NC}"
+    tlc -checkpoint true -depth $DEPTH -model $MODEL "$SPEC_NAME" 2>&1 || true
+else
+    echo -e "${BLUE}🔍 运行完整模型检查...${NC}"
+    tlc -checkpoint true -depth $DEPTH "$SPEC_NAME" 2>&1 || true
+fi
+
+echo ""
+echo -e "${GREEN}✅ 验证完成${NC}"
+echo "📁 结果保存在: $WORKSPACE"

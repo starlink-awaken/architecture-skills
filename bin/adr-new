@@ -1,0 +1,121 @@
+#!/bin/bash
+#===============================================================================
+# adr-new - 新建架构决策记录
+#
+# 用法:
+#   adr-new [OPTIONS] [TITLE]
+#
+# 选项:
+#   -o, --output DIR    输出目录
+#   -t, --template TEMPLATE 模板 (madr|nfg)
+#   -i, --id ID        ADR编号
+#   -h, --help        显示帮助
+#===============================================================================
+
+set -e
+
+# 颜色
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m'
+
+show_help() {
+    head -20 "$0" | tail -15
+    exit 0
+}
+
+OUTPUT_DIR="./docs/adr"
+TEMPLATE="madr"
+ADR_ID=""
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        -h|--help) show_help ;;
+        -o|--output) OUTPUT_DIR="$2"; shift 2 ;;
+        -t|--template) TEMPLATE="$2"; shift 2 ;;
+        -i|--id) ADR_ID="$2"; shift 2 ;;
+        *) TITLE="$1"; shift ;;
+    esac
+done
+
+# 默认值
+if [[ -z "$TITLE" ]]; then
+    echo -e "${BLUE}📝 输入ADR标题: ${NC}"
+    read TITLE
+fi
+
+# 自动编号
+if [[ -z "$ADR_ID" ]]; then
+    # 查找最新编号
+    if [[ -d "$OUTPUT_DIR" ]]; then
+        LATEST=$(ls "$OUTPUT_DIR" 2>/dev/null | grep -E "^ADR-[0-9]+" | sort | tail -1)
+        if [[ -n "$LATEST" ]]; then
+            NUM=$(echo "$LATEST" | grep -oE "[0-9]+" | head -1)
+            ADR_ID=$(printf "%03d" $((10#$NUM + 1)))
+        else
+            ADR_ID="001"
+        fi
+    else
+        ADR_ID="001"
+    fi
+fi
+
+# 创建目录
+mkdir -p "$OUTPUT_DIR"
+
+# 文件名
+FILENAME="$OUTPUT_DIR/ADR-${ADR_ID}-${TITLE}.md"
+
+# 生成ADR
+cat > "$FILENAME" << EOF
+# ADR-${ADR_ID}: ${TITLE}
+
+## Status
+Proposed
+
+## Date
+$(date +%Y-%m-%d)
+
+## Context
+[描述做出该决策的背景和问题]
+
+## Decision
+[描述决策内容]
+
+## Consequences
+### Positive
+- [正面后果]
+
+### Negative
+- [负面后果]
+
+### Neutral
+- [中性后果]
+
+## Alternatives Considered
+### Alternative 1: [方案名称]
+- Pros: [优点]
+- Cons: [缺点]
+
+### Alternative 2: [方案名称]
+- Pros: [优点]
+- Cons: [缺点]
+
+## Notes
+[补充说明]
+
+---
+
+*Created with adr-new tool*
+EOF
+
+echo ""
+echo -e "${GREEN}✅ ADR创建完成!${NC}"
+echo "📄 文件: $FILENAME"
+echo ""
+echo "📋 下一步:"
+echo "   1. 编辑文件填写内容"
+echo "   2. 将状态改为 'Accepted'"
+echo "   3. 更新ADR索引"
